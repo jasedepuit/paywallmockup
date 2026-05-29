@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paywall UX Pattern — Minimise + Scroll Trigger</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --font-serif: Georgia, 'Times New Roman', serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+      --color-bg: #ffffff;
+      --color-surface: #f7f6f3;
+      --color-border: rgba(0,0,0,0.12);
+      --color-border-strong: rgba(0,0,0,0.22);
+      --color-text-primary: #111111;
+      --color-text-secondary: #555555;
+      --color-text-tertiary: #999999;
+      --color-accent: #111111;
+      --color-accent-fg: #ffffff;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --color-bg: #1a1a1a;
+        --color-surface: #242424;
+        --color-border: rgba(255,255,255,0.1);
+        --color-border-strong: rgba(255,255,255,0.2);
+        --color-text-primary: #f0f0f0;
+        --color-text-secondary: #aaaaaa;
+        --color-text-tertiary: #666666;
+        --color-accent: #f0f0f0;
+        --color-accent-fg: #1a1a1a;
+      }
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--color-surface);
+      font-family: var(--font-sans);
+      color: var(--color-text-primary);
+    }
+
+    /* ── Page chrome ── */
+    .site-header {
+      background: var(--color-bg);
+      border-bottom: 0.5px solid var(--color-border);
+      padding: 0 2rem;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .site-logo {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      color: var(--color-text-primary);
+    }
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 13px;
+      color: var(--color-text-secondary);
+    }
+    .site-nav a { color: inherit; text-decoration: none; }
+    .site-nav a:hover { color: var(--color-text-primary); }
+    .nav-subscribe {
+      padding: 6px 14px;
+      background: var(--color-accent);
+      color: var(--color-accent-fg);
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+    }
+
+    /* ── Layout ── */
+    .page-wrapper {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem 6rem;
+    }
+
+    /* ── Article ── */
+    .article-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--color-text-tertiary);
+      margin-bottom: 14px;
+    }
+    .article-title {
+      font-family: var(--font-serif);
+      font-size: clamp(26px, 4vw, 36px);
+      font-weight: 400;
+      line-height: 1.2;
+      color: var(--color-text-primary);
+      margin-bottom: 16px;
+      letter-spacing: -0.02em;
+    }
+    .article-meta {
+      font-size: 13px;
+      color: var(--color-text-secondary);
+      margin-bottom: 2rem;
+      padding-bottom: 2rem;
+      border-bottom: 0.5px solid var(--color-border);
+    }
+    .article-body p {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      line-height: 1.75;
+      color: var(--color-text-primary);
+      margin-bottom: 1.4rem;
+    }
+
+    /* ── Gate boundary ── */
+    #gate-boundary {
+      position: relative;
+    }
+    #gate-boundary::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 120px;
+      background: linear-gradient(transparent, var(--color-surface));
+      pointer-events: none;
+    }
+    .blurred-text {
+      filter: blur(5px);
+      user-select: none;
+      opacity: 0.45;
+    }
+
+    /* ── Paywall modal ── */
+    #paywall-modal {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--color-bg);
+      border-top: 0.5px solid var(--color-border-strong);
+      padding: 2.5rem 2rem;
+      text-align: center;
+      z-index: 100;
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+      box-shadow: 0 -8px 32px rgba(0,0,0,0.06);
+    }
+    #paywall-modal.hidden {
+      transform: translateY(100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .modal-close {
+      position: absolute;
+      top: 14px; right: 16px;
+      background: none;
+      border: none;
+      font-size: 20px;
+      color: var(--color-text-tertiary);
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: var(--radius-md);
+      line-height: 1;
+    }
+    .modal-close:hover {
+      background: var(--color-surface);
+      color: var(--color-text-primary);
+    }
+    .modal-eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--color-text-tertiary);
+      margin-bottom: 10px;
+    }
+    .modal-headline {
+      font-family: var(--font-serif);
+      font-size: clamp(20px, 3vw, 26px);
+      font-weight: 400;
+      color: var(--color-text-primary);
+      margin-bottom: 8px;
+      line-height: 1.3;
+    }
+    .modal-sub {
+      font-size: 14px;
+      color: var(--color-text-secondary);
+      margin-bottom: 1.75rem;
+    }
+    .modal-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .btn-primary {
+      font-size: 14px;
+      font-weight: 500;
+      padding: 11px 28px;
+      background: var(--color-accent);
+      color: var(--color-accent-fg);
+      border: none;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn-primary:hover { opacity: 0.8; }
+    .btn-ghost {
+      font-size: 14px;
+      color: var(--color-text-secondary);
+      background: none;
+      border: none;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .btn-ghost:hover { color: var(--color-text-primary); }
+
+    /* ── Sticky bar ── */
+    #sticky-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--color-bg);
+      border-top: 0.5px solid var(--color-border-strong);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 100;
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+    #sticky-bar.hidden {
+      transform: translateY(100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .sticky-text {
+      font-size: 13px;
+      color: var(--color-text-secondary);
+    }
+    .sticky-text strong {
+      color: var(--color-text-primary);
+      font-weight: 500;
+    }
+    .sticky-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .btn-sticky-primary {
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 18px;
+      background: var(--color-accent);
+      color: var(--color-accent-fg);
+      border: none;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s;
+    }
+    .btn-sticky-primary:hover { opacity: 0.8; }
+    .btn-sticky-expand {
+      font-size: 12px;
+      color: var(--color-text-tertiary);
+      background: none;
+      border: 0.5px solid var(--color-border-strong);
+      border-radius: var(--radius-md);
+      padding: 7px 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-sticky-expand:hover {
+      color: var(--color-text-primary);
+      border-color: var(--color-border-strong);
+      background: var(--color-surface);
+    }
+
+    /* ── Demo controls ── */
+    #demo-bar {
+      position: fixed;
+      top: 60px; right: 16px;
+      background: var(--color-bg);
+      border: 0.5px solid var(--color-border-strong);
+      border-radius: var(--radius-lg);
+      padding: 10px 14px;
+      font-size: 11px;
+      color: var(--color-text-tertiary);
+      z-index: 200;
+      text-align: right;
+      min-width: 180px;
+    }
+    #demo-bar .demo-label {
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 6px;
+      font-size: 10px;
+    }
+    #demo-state {
+      font-size: 12px;
+      color: var(--color-text-secondary);
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+    #reset-btn {
+      font-size: 11px;
+      padding: 5px 10px;
+      background: none;
+      border: 0.5px solid var(--color-border-strong);
+      border-radius: var(--radius-md);
+      color: var(--color-text-secondary);
+      cursor: pointer;
+      display: none;
+    }
+    #reset-btn:hover { color: var(--color-text-primary); background: var(--color-surface); }
+
+    @media (max-width: 600px) {
+      .sticky-text { display: none; }
+      #demo-bar { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Site header -->
+  <header class="site-header">
+    <div class="site-logo">The Review</div>
+    <nav class="site-nav">
+      <a href="#">Technology</a>
+      <a href="#">Culture</a>
+      <a href="#">Sign in</a>
+      <button class="nav-subscribe">Subscribe</button>
+    </nav>
+  </header>
+
+  <!-- Demo state indicator -->
+  <div id="demo-bar">
+    <div class="demo-label">Demo state</div>
+    <div id="demo-state">Scroll down to reach the gate</div>
+    <button id="reset-btn" onclick="resetDemo()">&#x21BA; Reset</button>
+  </div>
+
+  <!-- Article content -->
+  <main class="page-wrapper">
+    <div class="article-label">Technology &middot; 4 min read</div>
+    <h1 class="article-title">The quiet collapse of the open web and what publishers are doing about it</h1>
+    <div class="article-meta">By Sarah Chen &nbsp;&middot;&nbsp; March 19, 2026 &nbsp;&middot;&nbsp; 4 min read</div>
+
+    <div class="article-body">
+      <p>For two decades, the implicit bargain of the web was clear: publishers would create content, readers would arrive via search, and advertising would fund the whole enterprise. That arrangement, always fragile, is now visibly coming apart.</p>
+
+      <p>The causes are well understood. Search traffic has collapsed as AI-generated summaries answer questions before users click through. Social referrals dried up when platforms decided links were bad for engagement. And the advertising rates that once made editorial businesses viable have been ruthlessly compressed by programmatic exchanges that reward volume over quality.</p>
+
+      <p>What no one predicted, or at least what no one predicted loudly enough to be heard, was how quickly all three forces would converge. Publishers who had survived the Facebook algorithm changes of 2018, the cookie deprecation debates, and the pandemic traffic spike followed by its equally dramatic unwinding, found themselves facing a genuine structural crisis rather than another cyclical correction.</p>
+
+      <p>The numbers are stark. Across the industry, referral traffic from Google Search fell by an estimated 40% in the eighteen months following the rollout of AI Overviews. For publishers whose editorial model depended on high-volume, low-engagement pageviews — the listicle farms, the aggregators, the SEO-optimised verticals — the effect was close to fatal. Several of the most recognisable names in digital media quietly shuttered or sold for fractions of their peak valuations.</p>
+
+      <p>What remains is a rump of direct traffic — loyal readers who type a URL or maintain a bookmark. These are the readers publishers are now aggressively courting through subscription models, membership schemes, and reader-supported journalism initiatives that would have seemed exotic just five years ago.</p>
+
+      <p>The question facing every editorial business is not whether to pursue subscriptions, but how to execute the transition without alienating the casual readers who might one day convert. The data suggests a narrow window: most readers who will ever subscribe do so within the first three visits.</p>
+
+      <p>Publishers who have cracked this tend to share one quality: they treat the paywall as the beginning of a conversation, not the end of one. The modal is an invitation, not a barrier. The language matters enormously — "continue reading" outperforms "you've reached your limit" by a significant margin in most A/B tests.</p>
+
+      <p>There is also the question of what, exactly, readers are being asked to pay for. The bundled newspaper subscription — unlimited access to everything, one monthly fee — made sense in a world where readers came to a homepage and browsed. It makes less sense when most readers arrive on a single article from a single link, read it, and leave. Some publishers have begun experimenting with article-level micropayments, or with access passes that grant a reader ten articles per month for a lower price point than a full subscription.</p>
+
+      <!-- Gate boundary — content below this point is gated -->
+      <div id="gate-boundary">
+        <p class="blurred-text">The most interesting experiments are happening at the intersection of community and content. Publications that have built genuine reader relationships — through newsletters, through comments, through live events — are finding that the conversion from free reader to paying subscriber is both easier and more durable. People do not subscribe to access content. They subscribe to belong to something.</p>
+
+        <p class="blurred-text">That insight, simple as it sounds, represents a fundamental reorientation for organisations built around the production of content as a commodity. The skills required to build community are different from the skills required to produce journalism at scale. The editorial cultures are different. The metrics are different. And the economics, while potentially more resilient, require a patience that venture-backed media companies have rarely been able to afford.</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Paywall modal -->
+  <div id="paywall-modal" class="hidden">
+    <button class="modal-close" onclick="dismissPaywall()" title="Dismiss">&#x2715;</button>
+    <div class="modal-eyebrow">You've reached the end of your free articles</div>
+    <div class="modal-headline">Continue reading this story</div>
+    <div class="modal-sub">Subscribe from $9/month &middot; Cancel anytime &middot; Unlimited access</div>
+    <div class="modal-actions">
+      <button class="btn-primary">Subscribe now</button>
+      <button class="btn-ghost" onclick="dismissPaywall()">Maybe later</button>
+    </div>
+  </div>
+
+  <!-- Sticky bar (shown after dismissal) -->
+  <div id="sticky-bar" class="hidden">
+    <div class="sticky-text"><strong>Continue reading</strong> &mdash; subscribe from $9/month</div>
+    <div class="sticky-actions">
+      <button class="btn-sticky-expand" onclick="expandPaywall('manual')">See options &#x2191;</button>
+      <button class="btn-sticky-primary">Subscribe</button>
+    </div>
+  </div>
+
+  <script>
+    var dismissed = false;
+    var paywallShown = false;
+    var gateBoundary = document.getElementById('gate-boundary');
+
+    function setDemoState(text) {
+      document.getElementById('demo-state').textContent = text;
+    }
+
+    function showPaywall() {
+      if (paywallShown) return;
+      paywallShown = true;
+      document.getElementById('paywall-modal').classList.remove('hidden');
+      document.getElementById('reset-btn').style.display = 'inline-block';
+      setDemoState('Gate reached → paywall modal shown');
+    }
+
+    function dismissPaywall() {
+      dismissed = true;
+      document.getElementById('paywall-modal').classList.add('hidden');
+      document.getElementById('sticky-bar').classList.remove('hidden');
+      setDemoState('Modal dismissed → sticky bar visible. Scroll down to trigger re-expand.');
+    }
+
+    function expandPaywall(source) {
+      document.getElementById('sticky-bar').classList.add('hidden');
+      document.getElementById('paywall-modal').classList.remove('hidden');
+      if (source === 'scroll') {
+        setDemoState('Scroll toward gated content → modal re-expanded automatically');
+      } else {
+        setDemoState('“See options” clicked → modal re-expanded');
+      }
+    }
+
+    function resetDemo() {
+      dismissed = false;
+      paywallShown = false;
+      document.getElementById('paywall-modal').classList.add('hidden');
+      document.getElementById('sticky-bar').classList.add('hidden');
+      document.getElementById('reset-btn').style.display = 'none';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setDemoState('Scroll down to reach the gate');
+    }
+
+    /*
+     * Scroll trigger — three behaviours:
+     * 1. Paywall never shown: show it when gate scrolls into view
+     * 2. Paywall shown + user scrolls up past gate: minimise to sticky bar
+     * 3. Paywall dismissed + user scrolls back down to gate: re-expand modal
+     */
+    var lastScrollY = window.scrollY;
+
+    window.addEventListener('scroll', function () {
+      var rect = gateBoundary.getBoundingClientRect();
+      var triggerPoint = window.innerHeight - 120;
+      var scrollingUp = window.scrollY < lastScrollY;
+      lastScrollY = window.scrollY;
+
+      // 1. First time gate comes into view — show paywall
+      if (!paywallShown && rect.top < triggerPoint) {
+        showPaywall();
+        return;
+      }
+
+      // 2. Modal is visible and user scrolls up past the gate — minimise to sticky bar
+      if (paywallShown && !dismissed && rect.top > triggerPoint && scrollingUp) {
+        dismissed = true;
+        document.getElementById('paywall-modal').classList.add('hidden');
+        document.getElementById('sticky-bar').classList.remove('hidden');
+        setDemoState('Scrolled up past gate → modal minimised to sticky bar');
+        return;
+      }
+
+      // 3. Dismissed + scrolled back down to gate — re-expand modal
+      if (dismissed && rect.top < triggerPoint && !scrollingUp) {
+        dismissed = false;
+        expandPaywall('scroll');
+      }
+    }, { passive: true });
+  </script>
+
+</body>
+</html>
